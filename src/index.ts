@@ -49,6 +49,10 @@ declare global {
   }
 }
 
+// How long to wait for a tracker tag that was already on the page. It may have
+// failed or finished before init() could listen for its events.
+const EXISTING_TAG_WAIT_MS = 10_000;
+
 let queue: QueuedCall[] = [];
 let started = false;
 let loadError: TrackerResponse | null = null;
@@ -68,18 +72,25 @@ function readyTracker(): Tracker | null {
 
 function flush() {
   const tracker = readyTracker();
+  if (!tracker && !loadError) {
+    // tracker.js loaded but did not start, e.g. a missing tenantId or sourceId.
+    loadError = errorResponse("TRACKER_NOT_LOADED", "Hardal tracker did not start; check host, tenantId and sourceId");
+  }
   const calls = queue;
   queue = [];
 
   for (const call of calls) {
     if (!tracker) {
-      call.resolve(loadError ?? errorResponse("TRACKER_NOT_LOADED", "Hardal tracker did not load"));
+      call.resolve(loadError as TrackerResponse);
       continue;
     }
-    const run = tracker[call.method] as (...args: unknown[]) => Promise<TrackerResponse>;
-    Promise.resolve(run(...call.args)).then(call.resolve, () =>
-      call.resolve(errorResponse("TRACKER_ERROR", "Hardal tracker call failed")),
-    );
+    const failed = () => call.resolve(errorResponse("TRACKER_ERROR", "Hardal tracker call failed"));
+    try {
+      const run = tracker[call.method] as (...args: unknown[]) => Promise<TrackerResponse>;
+      Promise.resolve(run(...call.args)).then(call.resolve, failed);
+    } catch {
+      failed();
+    }
   }
 }
 
@@ -92,13 +103,12 @@ function call(method: QueuedMethod, args: unknown[]): Promise<TrackerResponse> {
   if (!isBrowser()) {
     return Promise.resolve(errorResponse("NOT_IN_BROWSER", "Hardal runs only in the browser"));
   }
-  if (loadError) {
-    return Promise.resolve(loadError);
-  }
-
   const tracker = readyTracker();
   if (tracker && queue.length === 0) {
     return (tracker[method] as (...a: unknown[]) => Promise<TrackerResponse>)(...args);
+  }
+  if (loadError) {
+    return Promise.resolve(loadError);
   }
 
   return new Promise((resolve) => {
@@ -130,6 +140,13 @@ export function init(options: HardalOptions): void {
   if (existing) {
     existing.addEventListener("load", flush);
     existing.addEventListener("error", () => fail("TRACKER_LOAD_FAILED", "Hardal tracker script failed to load"));
+    window.setTimeout(() => {
+      if (readyTracker()) {
+        flush();
+      } else if (!loadError) {
+        fail("TRACKER_LOAD_FAILED", "Hardal tracker script on the page did not start");
+      }
+    }, EXISTING_TAG_WAIT_MS);
     return;
   }
 

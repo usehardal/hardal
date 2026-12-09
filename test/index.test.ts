@@ -29,6 +29,9 @@ const stubTracker = `(function () {
 
 const trackerOrigin = "https://analytics.example.com";
 const missingOrigin = "https://missing.example.com";
+// Serves a tracker.js that loads but never defines window.hrd, like the real
+// one does when tenantId or sourceId is missing.
+const silentOrigin = "https://silent.example.com";
 
 const options = {
   host: `${trackerOrigin}/`,
@@ -47,8 +50,10 @@ beforeAll(() =>
       fetch: {
         interceptor: {
           beforeAsyncRequest: async ({ request, window }) =>
-            request.url === `${trackerOrigin}/tracker.js`
-              ? new window.Response(stubTracker, { headers: { "content-type": "text/javascript" } })
+            request.url === `${trackerOrigin}/tracker.js` || request.url === `${silentOrigin}/tracker.js`
+              ? new window.Response(request.url.startsWith(trackerOrigin) ? stubTracker : "", {
+                  headers: { "content-type": "text/javascript" },
+                })
               : new window.Response("not found", { status: 404 }),
         },
       },
@@ -176,6 +181,40 @@ describe("calls before the tracker loads", () => {
 
     expect(response.error?.code).toBe("TRACKER_LOAD_FAILED");
     expect((await hardal.track("later")).error?.code).toBe("TRACKER_LOAD_FAILED");
+  });
+});
+
+describe("a tracker that does not start", () => {
+  test("resolves queued and later calls with an error", async () => {
+    const hardal = await freshModule();
+    hardal.init({ ...options, host: silentOrigin });
+
+    expect((await hardal.track("signup")).error?.code).toBe("TRACKER_NOT_LOADED");
+    expect((await hardal.track("later")).error?.code).toBe("TRACKER_NOT_LOADED");
+  });
+
+  test("gives up on a tracker tag already on the page that failed before init", async () => {
+    const existing = document.createElement("script");
+    existing.async = true;
+    existing.setAttribute("data-source-id", options.sourceId);
+    const failed = new Promise((resolve) => existing.addEventListener("error", resolve));
+    const error = console.error;
+    console.error = () => {};
+    existing.src = `${missingOrigin}/tracker.js`;
+    document.head.appendChild(existing);
+    await failed;
+    console.error = error;
+
+    const hardal = await freshModule();
+    const timers: (() => void)[] = [];
+    const setTimeout = window.setTimeout;
+    window.setTimeout = ((callback: () => void) => timers.push(callback)) as typeof window.setTimeout;
+    hardal.init(options);
+    window.setTimeout = setTimeout;
+    const pending = hardal.track("signup");
+    timers.forEach((run) => run());
+
+    expect((await pending).error?.code).toBe("TRACKER_LOAD_FAILED");
   });
 });
 
