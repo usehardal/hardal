@@ -51,7 +51,7 @@ beforeAll(() =>
         interceptor: {
           beforeAsyncRequest: async ({ request, window }) =>
             request.url === `${trackerOrigin}/tracker.js` || request.url === `${silentOrigin}/tracker.js`
-              ? new window.Response(request.url.startsWith(trackerOrigin) ? stubTracker : "", {
+              ? new window.Response(request.url === `${trackerOrigin}/tracker.js` ? stubTracker : "", {
                   headers: { "content-type": "text/javascript" },
                 })
               : new window.Response("not found", { status: 404 }),
