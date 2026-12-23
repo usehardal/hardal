@@ -1,4 +1,9 @@
 node_modules/
 dist/
 .DS_Store
-*.log 
+*.log
+*.tgz
+coverage/
+examples/**/node_modules/
+examples/**/.next/
+examples/**/dist/
