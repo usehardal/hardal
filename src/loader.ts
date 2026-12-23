@@ -24,6 +24,7 @@ type LoaderState = {
   ready: Promise<HardalResult> | null;
   settled: HardalResult | null;
   queue: QueueItem[];
+  polls: Set<() => void>;
 };
 
 // The root and React bundles (including mixed ESM/CJS) share one browser loader.
@@ -38,6 +39,7 @@ const state: LoaderState = browser?.[loaderKey] ?? {
   ready: null,
   settled: null,
   queue: [],
+  polls: new Set(),
 };
 
 if (browser) {
@@ -45,6 +47,9 @@ if (browser) {
 }
 
 function trackerApi(): HardalTracker | null {
+  if (!isBrowser()) {
+    return null;
+  }
   const hrd = window.hrd;
   if (hrd && typeof hrd.track === "function") {
     return hrd as HardalTracker;
@@ -88,11 +93,19 @@ function applyConsentAttribute(consent: ConsentValue): void {
   }
 }
 
+function stopPolling(): void {
+  for (const stop of state.polls) {
+    stop();
+  }
+  state.polls.clear();
+}
+
 function settle(result: HardalResult): void {
   if (state.settled) {
     return;
   }
   state.settled = result;
+  stopPolling();
   const tracker = result.success ? trackerApi() : null;
   // Keep the live array so calls appended during an await run in order.
   const queued = state.queue;
@@ -121,7 +134,19 @@ function waitForTracker(timeoutMs: number | null): Promise<HardalResult> {
   return new Promise((resolve) => {
     const started = Date.now();
 
+    let timer: number | undefined;
+    const stop = () => {
+      if (timer !== undefined) {
+        browser?.clearTimeout(timer);
+      }
+    };
+    state.polls.add(stop);
+
     const tick = () => {
+      if (!state.polls.has(stop) || !isBrowser()) {
+        state.polls.delete(stop);
+        return;
+      }
       if (trackerApi()) {
         resolve({
           success: true,
@@ -140,7 +165,9 @@ function waitForTracker(timeoutMs: number | null): Promise<HardalResult> {
         );
         return;
       }
-      window.setTimeout(tick, POLL_MS);
+      if (state.polls.has(stop)) {
+        timer = window.setTimeout(tick, POLL_MS);
+      }
     };
 
     tick();
@@ -367,6 +394,7 @@ export function consentStatus(): Promise<HardalResult> {
 }
 
 export function resetLoaderForTests(): void {
+  stopPolling();
   state.initialized = false;
   state.ownedScript = null;
   state.pendingConsent = undefined;

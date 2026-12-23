@@ -44,6 +44,20 @@ describe("hardal loader", () => {
     vi.useRealTimers();
   });
 
+  it("clears all pending polls on reset and settlement", async () => {
+    vi.useFakeTimers();
+    void track("first");
+    void track("second");
+    expect(vi.getTimerCount()).toBe(2);
+    resetDom();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const pending = track("third");
+    await init({ host: "", tenantId: TENANT_ID, sourceId: SOURCE_ID });
+    await pending;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("keeps new calls behind a pending queue after init resolves", async () => {
     const first = track("first");
     const second = track("second");

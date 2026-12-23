@@ -17,8 +17,25 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Publishing requires refs/heads/main"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+
+      - name: Verify checkout matches origin/main
+        run: |
+          head=$(git rev-parse HEAD)
+          remote=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$head" != "${remote%%[[:space:]]*}" ]]; then
+            echo "::error::Checkout does not match origin/main"
+            exit 1
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

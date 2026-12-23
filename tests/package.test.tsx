@@ -16,6 +16,7 @@ beforeEach(resetDom);
 afterEach(() => {
   cleanup();
   restoreAppendChild();
+  resetDom();
 });
 
 async function entry(name: string) {
