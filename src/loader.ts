@@ -26,7 +26,12 @@ type LoaderState = {
   queue: QueueItem[];
 };
 
-const state: LoaderState = {
+// The root and React bundles (including mixed ESM/CJS) share one browser loader.
+const loaderKey = Symbol.for("hardal.loader.v4");
+const browser = typeof window === "undefined"
+  ? undefined
+  : window as Window & { [loaderKey]?: LoaderState };
+const state: LoaderState = browser?.[loaderKey] ?? {
   initialized: false,
   ownedScript: null,
   pendingConsent: undefined,
@@ -34,6 +39,10 @@ const state: LoaderState = {
   settled: null,
   queue: [],
 };
+
+if (browser) {
+  browser[loaderKey] = state;
+}
 
 function trackerApi(): HardalTracker | null {
   const hrd = window.hrd;
@@ -85,7 +94,8 @@ function settle(result: HardalResult): void {
   }
   state.settled = result;
   const tracker = result.success ? trackerApi() : null;
-  const queued = state.queue.splice(0, state.queue.length);
+  // Keep the live array so calls appended during an await run in order.
+  const queued = state.queue;
   void (async () => {
     for (const item of queued) {
       if (!tracker) {
@@ -103,6 +113,7 @@ function settle(result: HardalResult): void {
         );
       }
     }
+    queued.length = 0;
   })();
 }
 
@@ -232,6 +243,8 @@ export function init(options: InitOptions): Promise<HardalResult> {
 
   state.initialized = true;
 
+  // Only a pre-init timeout can have settled before the first valid init.
+  state.settled = null;
   const existing = findTrackerScript();
   if (existing) {
     state.ownedScript = null;
@@ -257,7 +270,7 @@ function enqueue(
     return Promise.resolve(notInBrowser());
   }
 
-  if (state.settled) {
+  if (state.settled && state.queue.length === 0) {
     if (!state.settled.success) {
       return Promise.resolve(state.settled);
     }
@@ -338,7 +351,7 @@ export function consentStatus(): Promise<HardalResult> {
   }
 
   const tracker = trackerApi();
-  if (tracker && typeof tracker.consentStatus === "function") {
+  if (!state.queue.length && tracker && typeof tracker.consentStatus === "function") {
     return Promise.resolve(asResult(tracker.consentStatus()));
   }
 

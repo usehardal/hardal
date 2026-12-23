@@ -44,6 +44,42 @@ describe("hardal loader", () => {
     vi.useRealTimers();
   });
 
+  it("keeps new calls behind a pending queue after init resolves", async () => {
+    const first = track("first");
+    const second = track("second");
+    const ready = init({ host: HOST, tenantId: TENANT_ID, sourceId: SOURCE_ID });
+    const [script] = trackerTags();
+    installTrackerStub(script);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const original = window.hrd!.track!;
+    const calls = vi.fn(original).mockImplementationOnce(async (name) => {
+      await gate;
+      return original(name);
+    });
+    window.hrd!.track = calls;
+    script.dispatchEvent(new Event("load"));
+    await ready;
+    const third = track("third");
+    await Promise.resolve();
+    release();
+    await Promise.all([first, second, third]);
+    expect(calls.mock.calls.map(([name]) => name)).toEqual(["first", "second", "third"]);
+  });
+
+  it("recovers when valid init follows a pre-init timeout", async () => {
+    vi.useFakeTimers();
+    const early = track("early");
+    await vi.advanceTimersByTimeAsync(10_001);
+    expect(await early).toMatchObject({ error: { code: "TRACKER_TIMEOUT" } });
+
+    interceptTrackerScripts();
+    const ready = await init({ host: HOST, tenantId: TENANT_ID, sourceId: SOURCE_ID });
+    expect(ready.success).toBe(true);
+    expect((await track("later")).success).toBe(true);
+    expect(window.__hardalStub?.calls).toContainEqual(["track", "later", undefined]);
+  });
+
   it.each([
     [HOST, HOST],
     [`${HOST}/`, HOST],
