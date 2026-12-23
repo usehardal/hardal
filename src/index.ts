@@ -1,9 +1,15 @@
-import Hardal from './Hardal';
-
-export default Hardal;
-export { Hardal };
-export * from './types';
-
-// React integration
-export * from './react';
-
+export { init, track, pageview, identify, consent, consentStatus } from "./loader";
+export type {
+  ConsentStatusValue,
+  ConsentValue,
+  HardalErrorCode,
+  HardalFailure,
+  HardalResult,
+  HardalSuccess,
+  HardalTracker,
+  IdentifyInput,
+  InitOptions,
+  PackageErrorCode,
+  TrackData,
+  TrackerErrorCode,
+} from "./types";

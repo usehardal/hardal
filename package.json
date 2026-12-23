@@ -1,62 +1,99 @@
 {
   "name": "hardal",
-  "version": "3.6.9",
-  "description": "Connect your first-party data from any source to any destination for websites and mobile apps with server-side.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.js"
-    },
-    "./react": {
-      "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js",
-      "require": "./dist/react/index.js"
-    }
+  "version": "4.0.0-rc.0",
+  "description": "Install the Hardal tracker and call window.hrd from JavaScript, React, and Next.js.",
+  "license": "MIT",
+  "author": "Hardal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usehardal/hardal.git"
   },
-  "typesVersions": {
-    "*": {
-      "react": ["./dist/react/index.d.ts"]
-    }
-  },
-  "scripts": {
-    "build": "tsc && npm run build:browser",
-    "build:browser": "webpack --mode production --config webpack.browser.config.js",
-    "build:types": "tsc",
-    "test": "jest",
-    "prepare": "npm run build"
+  "homepage": "https://github.com/usehardal/hardal#readme",
+  "bugs": {
+    "url": "https://github.com/usehardal/hardal/issues"
   },
   "keywords": [
     "analytics",
     "tracking",
-    "privacy"
+    "privacy",
+    "hardal"
   ],
-  "author": "Your Name",
-  "license": "MIT",
-  "devDependencies": {
-    "@types/node": "^18.19.76",
-    "@types/react": "^18.2.0",
-    "react": "^18.2.0",
-    "ts-loader": "^9.5.2",
-    "typescript": "^4.9.5",
-    "webpack": "^5.98.0",
-    "webpack-cli": "^5.1.4"
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "react": [
+        "./dist/react.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup && node scripts/preserve-use-client.mjs",
+    "lint": "eslint src tests tsup.config.ts vitest.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ssr": "vitest run tests/ssr.node.test.ts",
+    "pack:check": "node scripts/pack-check.mjs"
   },
   "peerDependencies": {
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0"
+    "react": ">=16.8"
   },
   "peerDependenciesMeta": {
     "react": {
       "optional": true
     }
   },
-  "files": [
-    "dist",
-    "README.md",
-    "REACT.md",
-    "NEXTJS_SETUP.md",
-    "PERFORMANCE_TIPS.md"
-  ]
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@eslint/js": "^9.17.0",
+    "@typescript-eslint/eslint-plugin": "^8.19.1",
+    "@typescript-eslint/parser": "^8.19.1",
+    "eslint": "^9.17.0",
+    "happy-dom": "^15.11.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.1",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }
