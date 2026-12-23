@@ -7,7 +7,11 @@ on:
         description: npm dist-tag to publish under
         required: true
         default: next
-        type: string
+        type: choice
+        options:
+          - next
+          - latest
+          - v3
 
 permissions:
   contents: read
@@ -63,4 +67,14 @@ jobs:
         run: npm run build
 
       - name: Publish
-        run: npm publish --provenance --access public --tag "${{ inputs.dist_tag }}"
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          case "$DIST_TAG" in
+            next|latest|v3) ;;
+            *)
+              echo "::error::Invalid npm dist-tag"
+              exit 1
+              ;;
+          esac
+          npm publish --provenance --access public --tag "$DIST_TAG"
