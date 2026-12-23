@@ -44,6 +44,20 @@ describe("hardal loader", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    [HOST, HOST],
+    [`${HOST}/`, HOST],
+    [`${HOST}/a//b////`, `${HOST}/a//b`],
+    ["///", ""],
+  ])("removes only trailing slashes from host %s", async (host, expected) => {
+    interceptTrackerScripts();
+    await init({ host, tenantId: TENANT_ID, sourceId: SOURCE_ID });
+
+    const [script] = trackerTags();
+    expect(script.getAttribute("src")).toBe(`${expected}/tracker.js`);
+    expect(script.getAttribute("data-host-url")).toBe(expected);
+  });
+
   it("maps init options onto the Beacon tracker attribute list", async () => {
     interceptTrackerScripts();
     await init({

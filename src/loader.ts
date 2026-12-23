@@ -44,7 +44,11 @@ function trackerApi(): HardalTracker | null {
 }
 
 function normalizeHost(host: string): string {
-  return host.replace(/\/+$/, "");
+  let end = host.length;
+  while (end > 0 && host[end - 1] === "/") {
+    end--;
+  }
+  return host.slice(0, end);
 }
 
 function isTrackerScript(script: HTMLScriptElement): boolean {
